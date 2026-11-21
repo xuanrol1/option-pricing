@@ -1,49 +1,49 @@
-"""Black–Scholes Greeks for European options on a non-dividend-paying stock."""
+"""Black–Scholes Greeks for European options on a stock with a continuous dividend yield q."""
 from scipy.stats import norm
 from .black_scholes import d1_d2
-import math
+import numpy as np
 
-def delta(S, K, T, r, sigma, option_type="call"):
-    d1, d2 = d1_d2(S, K, T, r, sigma)
-    delta_call = norm.cdf(d1)
-    delta_put = (norm.cdf(d1)) - 1
+def _check_option_type(option_type):
+    if option_type not in ("call", "put"):
+        raise ValueError("option_type must be 'call' or 'put'")
+
+def delta(S, K, T, r, sigma, option_type="call", q=0.0):
+    _check_option_type(option_type)
+    d1, d2 = d1_d2(S, K, T, r, sigma,q=q)
+    delta_call = np.exp(-q * T) * norm.cdf(d1)
+    delta_put = np.exp(-q * T) *((norm.cdf(d1)) - 1)
     if option_type == "call":
         return delta_call
-    elif option_type == "put":
+    else:
         return delta_put
-    else:
-        raise ValueError("option_type must be 'call' or 'put'")
 
 
-def gamma(S, K, T, r, sigma):
-    d1, d2 = d1_d2(S, K, T, r, sigma)
-    Gamma = norm.pdf(d1) / (S * sigma * math.sqrt(T))
-    return Gamma
+def gamma(S, K, T, r, sigma,q=0.0):
+    d1, d2 = d1_d2(S, K, T, r, sigma, q=q)
+    return (np.exp(-q * T) * norm.pdf(d1)) / (S * sigma * np.sqrt(T))
 
-def vega(S, K, T, r, sigma):
-    d1, d2 = d1_d2(S, K, T, r, sigma)
-    Vega = S * norm.pdf(d1) * (math.sqrt(T))
-    return Vega
+def vega(S, K, T, r, sigma, q=0.0):
+    d1, d2 = d1_d2(S, K, T, r, sigma, q=q)
+    return S * np.exp(-q * T) * norm.pdf(d1) * (np.sqrt(T))
 
-def theta(S, K, T, r, sigma, option_type="call"):
-    d1, d2 = d1_d2(S, K, T, r, sigma)
-    first = - (S * norm.pdf(d1) * sigma) / (2 * math.sqrt(T))
-    Theta_call = first - r * K * math.exp(-r * T) * norm.cdf(d2)
-    Theta_put  = first + r * K * math.exp(-r * T) * norm.cdf(-d2)
+def theta(S, K, T, r, sigma, option_type="call", q=0.0):
+    _check_option_type(option_type)
+    d1, d2 = d1_d2(S, K, T, r, sigma, q=q)
+    first = - (S * np.exp(-q * T) * norm.pdf(d1) * sigma) / (2 * np.sqrt(T))
+    theta_call = first + q* S* np.exp(-q * T) * norm.cdf(d1) - r * K * np.exp(-r * T) * norm.cdf(d2)
+    theta_put  = first- q* S* np.exp(-q * T) * norm.cdf(-d1) + r * K * np.exp(-r * T) * norm.cdf(-d2)
     if option_type == "call":
-        return Theta_call
-    elif option_type == "put":
-        return Theta_put
+        return theta_call
     else:
-        raise ValueError("option_type must be 'call' or 'put'")
+        return theta_put
 
-def rho(S, K, T, r, sigma, option_type="call"):
-    d1, d2 = d1_d2(S, K, T, r, sigma)
-    Rho_call = K * T * math.exp(-r * T) * norm.cdf(d2)
-    Rho_put = - (K * T * math.exp(-r * T) * norm.cdf(-d2))
+def rho(S, K, T, r, sigma, option_type="call", q=0.0):
+    _check_option_type(option_type)
+    d1, d2 = d1_d2(S, K, T, r, sigma, q=q)
+    rho_call = K * T * np.exp(-r * T) * norm.cdf(d2)
+    rho_put = - (K * T * np.exp(-r * T) * norm.cdf(-d2))
     if option_type == "call":
-        return Rho_call
-    elif option_type == "put":
-        return Rho_put
+        return rho_call
     else:
-        raise ValueError("option_type must be 'call' or 'put'")
+        return rho_put
+
